@@ -604,6 +604,43 @@ select.input { cursor: pointer; }
 .modal-field textarea.input { min-height: 82px; }
 .modal-field .field-hint { margin-top: 5px; }
 .modal-form-error { margin-top: 4px; color: #ff8e9f; font-size: 11px; min-height: 16px; }
+.stage-setup-card { width: min(510px, 100%); }
+.stage-setup-eyebrow { margin-bottom: 6px; color: var(--gold); font-size: 10px; font-weight: 800; letter-spacing: 0.14em; }
+.stage-setup-layout { display: grid; grid-template-columns: 142px minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 3px; }
+.stage-setup-room {
+  position: relative; width: 142px; aspect-ratio: 1 / 1; overflow: hidden; border: 1px solid #354a65; border-radius: 10px;
+  background-color: #09121d;
+  background-image: linear-gradient(rgba(86, 214, 255, 0.065) 1px, transparent 1px), linear-gradient(90deg, rgba(86, 214, 255, 0.065) 1px, transparent 1px);
+  background-size: 10% 10%;
+  box-shadow: inset 0 0 30px rgba(3, 7, 12, 0.6);
+}
+.stage-setup-shape {
+  position: absolute; left: 50%; top: 50%; max-width: 100%; max-height: 100%;
+  transform: translate(-50%, -50%); border: 1px solid var(--gold);
+  background: rgba(246, 185, 75, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(246, 185, 75, 0.1), 0 0 22px rgba(246, 185, 75, 0.09);
+  transition: width 0.14s ease, height 0.14s ease;
+}
+.stage-setup-room-label { position: absolute; left: 8px; bottom: 7px; color: #6f849d; font-size: 9px; pointer-events: none; }
+.stage-setup-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stage-setup-inputs .modal-field { margin-bottom: 9px; }
+.stage-setup-inputs label { font-size: 10.5px; color: #9fb2ca; white-space: nowrap; }
+.stage-input-wrap { position: relative; }
+.stage-input-wrap .input { width: 100%; height: 36px; padding-right: 28px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stage-input-wrap span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-faint); font-size: 11px; pointer-events: none; }
+.stage-area-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 9px; padding: 7px 10px; border: 1px solid #2a3d56; border-radius: 8px; background: #0b131e; color: #aebdd2; font-size: 11px; }
+.stage-area-row strong { color: var(--gold-2); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stage-preset-label { margin: 0 0 6px; color: var(--text-faint); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
+.stage-setup-presets { display: flex; flex-wrap: wrap; gap: 5px; }
+.stage-preset { height: 27px; padding: 0 9px; border: 1px solid #2b3e56; border-radius: 6px; background: #0b131e; color: #aabdd4; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
+.stage-preset:hover { border-color: #486787; color: #e1effe; }
+.stage-preset.active { border-color: rgba(246, 185, 75, 0.58); background: rgba(246, 185, 75, 0.14); color: var(--gold-2); }
+.stage-setup-card .field-hint { margin-top: 8px; }
+.stage-setup-card .modal-actions { margin-top: 10px; }
+@media (max-width: 580px) {
+  .stage-setup-layout { grid-template-columns: 1fr; }
+  .stage-setup-room { width: 100px; }
+}
 .toast-root { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 300; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toast {
   max-width: min(520px, 90vw); padding: 9px 14px; border: 1px solid #314660; border-radius: 9px;
@@ -689,6 +726,8 @@ select.input { cursor: pointer; }
         <button type="button" class="btn" id="sceneMenuBtn" aria-haspopup="true" aria-expanded="false">场景 <span class="caret">▾</span></button>
         <div class="menu hidden" id="sceneMenu" role="menu">
           <div class="menu-label">场景管理</div>
+          <button type="button" class="menu-item" data-scene-action="stage" role="menuitem"><span class="mi-icon">▭</span><span>表演区尺寸…<span class="mi-sub" id="sceneStageMenuSub">当前 5 × 5m · 25.0㎡</span></span></button>
+          <div class="menu-sep"></div>
           <button type="button" class="menu-item" data-scene-action="new" role="menuitem"><span class="mi-icon">＋</span><span>新建空白场景<span class="mi-sub">只保留教室与环形桌椅</span></span></button>
           <button type="button" class="menu-item" data-scene-action="sample" role="menuitem"><span class="mi-icon">◈</span><span>恢复示例场景<span class="mi-sub">快速查看完整效果</span></span></button>
           <div class="menu-sep"></div>
@@ -924,7 +963,18 @@ const APP_VERSION = 1;
 const LAYERS = Object.freeze({ SCENE: 0, WALL: 1, AIDS: 2, TRANSIENT: 3 });
 const ROOM_SIZE = 10;
 const ROOM_HALF = ROOM_SIZE / 2;
-const STAGE_SIZE = 5;
+/* 表演区默认 5×5m，宽度沿 X 轴，进深沿 Z 轴；可在入场时或场景菜单里调整。 */
+const STAGE_DEFAULT_WIDTH = 5;
+const STAGE_DEFAULT_DEPTH = 5;
+const STAGE_MIN = 1;
+const STAGE_MAX = 9.5;
+const STAGE_PRESETS = Object.freeze([
+  { width: 3, depth: 3, label: '3×3' },
+  { width: 4, depth: 3, label: '4×3' },
+  { width: 5, depth: 5, label: '5×5' },
+  { width: 6, depth: 4, label: '6×4' },
+  { width: 8, depth: 5, label: '8×5' }
+]);
 const WALL_HEIGHT = 3;
 
 /* 只保留两类机位：
@@ -1032,6 +1082,25 @@ const PLACEMENT_TOOLS = Object.freeze({
 });
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const normalizeStageDimension = (value, fallback) => {
+  const fallbackNumber = Number.isFinite(Number(fallback)) ? Number(fallback) : STAGE_DEFAULT_WIDTH;
+  const raw = Number(value);
+  if (!Number.isFinite(raw)) return clamp(fallbackNumber, STAGE_MIN, STAGE_MAX);
+  return Math.round(clamp(raw, STAGE_MIN, STAGE_MAX) * 10) / 10;
+};
+/* 兼容旧版场景：没有 stageWidth / stageDepth 时，用旧字段 stageSize 作为默认；
+   两者都没有时回到 5×5m。 */
+const normalizeStageSizeFromRoom = (room) => {
+  const source = room && typeof room === 'object' ? room : {};
+  const legacy = source.stageSize != null ? source.stageSize : null;
+  return {
+    width: normalizeStageDimension(source.stageWidth, legacy != null ? legacy : STAGE_DEFAULT_WIDTH),
+    depth: normalizeStageDimension(source.stageDepth, legacy != null ? legacy : STAGE_DEFAULT_DEPTH)
+  };
+};
+const formatStageDimension = (value) => String(Math.round(Number(value) * 10) / 10);
+const formatStageSize = (width, depth) => `${formatStageDimension(width)} × ${formatStageDimension(depth)}m`;
+const formatStageArea = (width, depth) => `${(Number(width) * Number(depth)).toFixed(1)}㎡`;
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const degToRad = (deg) => (deg * Math.PI) / 180;
@@ -1178,7 +1247,12 @@ function on(type, handler) {
    ========================================================================== */
 class Store {
   constructor() {
-    this.room = { size: ROOM_SIZE, stageSize: STAGE_SIZE, showRingFurniture: true };
+    this.room = {
+      size: ROOM_SIZE,
+      stageWidth: STAGE_DEFAULT_WIDTH,
+      stageDepth: STAGE_DEFAULT_DEPTH,
+      showRingFurniture: true
+    };
     this.objects = [];
     this.shots = [];
     this.selectedId = null;
@@ -1266,6 +1340,18 @@ class Store {
     }
     emit('room:changed', { key, value: next });
   }
+
+  /* 表演区尺寸：宽度沿 X 轴（左右），进深沿 Z 轴（前后），单位米。 */
+  setStageSize(width, depth) {
+    const nextWidth = normalizeStageDimension(width, this.room.stageWidth);
+    const nextDepth = normalizeStageDimension(depth, this.room.stageDepth);
+    if (nextWidth === this.room.stageWidth && nextDepth === this.room.stageDepth) return false;
+    this.room.stageWidth = nextWidth;
+    this.room.stageDepth = nextDepth;
+    emit('room:changed', { key: 'stageSize', value: { width: nextWidth, depth: nextDepth } });
+    return true;
+  }
+
   setUiFlag(key, value) {
     if (!(key in this.ui)) return;
     const next = !!value;
@@ -1366,9 +1452,11 @@ class Store {
     const previousPlacement = this.placement;
     this.objects = objects;
     this.shots = shots;
+    const stage = normalizeStageSizeFromRoom(room);
     this.room = {
       size: ROOM_SIZE,
-      stageSize: STAGE_SIZE,
+      stageWidth: stage.width,
+      stageDepth: stage.depth,
       showRingFurniture: !room || room.showRingFurniture !== false
     };
     this.selectedId = null;
@@ -2124,24 +2212,27 @@ class SceneManager {
     floor.name = 'floor';
     scene.add(floor);
 
-    /* 表演区 5×5m：暖色高亮地面 + 边框。它属于场景实体，取景图里也保留。 */
+    /* 表演区：暖色高亮地面 + 金边。尺寸由 store.room.stageWidth / stageDepth 决定，
+       初始化后通过 applyStageSize() 随入场设置和场景菜单实时更新。 */
     const stageMat = new THREE.MeshStandardMaterial({
       color: 0x59432a, roughness: 0.88, metalness: 0.02,
       emissive: 0x231405, emissiveIntensity: 0.55
     });
-    const stage = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_SIZE, STAGE_SIZE), stageMat);
+    const stage = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), stageMat);
     stage.rotation.x = -Math.PI / 2;
     stage.position.y = 0.007;
     stage.receiveShadow = true;
     stage.layers.set(LAYERS.SCENE);
+    stage.name = 'stage-floor';
     scene.add(stage);
+    this.stageFloor = stage;
 
-    const makeLoop = (half, y, color, opacity, layer) => {
+    const makeLoop = (halfWidth, halfDepth, y, color, opacity, layer) => {
       const points = [
-        new THREE.Vector3(-half, y, -half),
-        new THREE.Vector3(half, y, -half),
-        new THREE.Vector3(half, y, half),
-        new THREE.Vector3(-half, y, half)
+        new THREE.Vector3(-halfWidth, y, -halfDepth),
+        new THREE.Vector3(halfWidth, y, -halfDepth),
+        new THREE.Vector3(halfWidth, y, halfDepth),
+        new THREE.Vector3(-halfWidth, y, halfDepth)
       ];
       const geometry = new THREE.BufferGeometry().setFromPoints(points);
       const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
@@ -2149,8 +2240,11 @@ class SceneManager {
       loop.layers.set(layer);
       return loop;
     };
-    scene.add(makeLoop(STAGE_SIZE / 2, 0.026, 0xf6b94b, 0.85, LAYERS.SCENE));
-    scene.add(makeLoop(ROOM_HALF, 0.022, 0x6d89ab, 0.55, LAYERS.AIDS));
+    this.stageBorder = makeLoop(1 / 2, 1 / 2, 0.026, 0xf6b94b, 0.85, LAYERS.SCENE);
+    this.stageBorder.name = 'stage-border';
+    scene.add(this.stageBorder);
+    scene.add(makeLoop(ROOM_HALF, ROOM_HALF, 0.022, 0x6d89ab, 0.55, LAYERS.AIDS));
+    this.applyStageSize();
 
     /* 地面网格：只属于编辑辅助层，不进入取景。 */
     this.grid = new THREE.GridHelper(ROOM_SIZE, 20, 0x4e6787, 0x2b3b52);
@@ -2285,7 +2379,10 @@ class SceneManager {
     on('object:updated', ({ object }) => this.applyObjectUpdate(object));
     on('selection:changed', ({ id }) => this.updateSelectionOutline(id));
     on('scene:reset', () => this.rebuildAllObjectViews());
-    on('room:changed', () => this.applyRoomVisibility());
+    on('room:changed', ({ key }) => {
+      if (key === 'stageSize' || key === 'reset') this.applyStageSize();
+      this.applyRoomVisibility();
+    });
     on('ui:changed', ({ key }) => this.applyUiVisibility(key));
   }
 
@@ -2376,6 +2473,25 @@ class SceneManager {
       this.objectViews.set(object.id, view);
     }
     this.grid.visible = this.store.ui.showGrid;
+  }
+
+  /* 表演区宽度沿 X 轴、进深沿 Z 轴。更新高亮地面和金边线，不移动任何人物或机位。 */
+  applyStageSize() {
+    if (!this.stageFloor || !this.stageBorder) return;
+    const width = this.store.room.stageWidth;
+    const depth = this.store.room.stageDepth;
+    this.stageFloor.scale.set(width, depth, 1);
+    const halfW = width / 2;
+    const halfD = depth / 2;
+    const y = 0.026;
+    this.stageBorder.geometry.dispose();
+    this.stageBorder.geometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-halfW, y, -halfD),
+      new THREE.Vector3(halfW, y, -halfD),
+      new THREE.Vector3(halfW, y, halfD),
+      new THREE.Vector3(-halfW, y, halfD)
+    ]);
+    this.stageBorder.geometry.computeBoundingSphere();
   }
 
   applyRoomVisibility() {
@@ -3653,6 +3769,7 @@ class UIPanels {
       sceneMenuBtn: document.getElementById('sceneMenuBtn'),
       sceneMenu: document.getElementById('sceneMenu'),
       sceneMenuWrap: document.getElementById('sceneMenuWrap'),
+      sceneStageMenuSub: document.getElementById('sceneStageMenuSub'),
       exportMenuBtn: document.getElementById('exportMenuBtn'),
       exportMenu: document.getElementById('exportMenu'),
       exportMenuWrap: document.getElementById('exportMenuWrap'),
@@ -3711,6 +3828,7 @@ class UIPanels {
     this.syncPreviewVisibility(true);
     this.renderShotList();
     this.updatePossessionUi();
+    this.updateStageMenuSub();
   }
 
   /* ------------------------------------------------------------------------
@@ -3757,7 +3875,8 @@ class UIPanels {
       if (!item) return;
       const action = item.dataset.sceneAction;
       this.closeMenus();
-      if (action === 'new') this.requestNewBlankScene();
+      if (action === 'stage') this.openStageSetupDialog({ firstEntry: false });
+      else if (action === 'new') this.requestNewBlankScene();
       else if (action === 'sample') this.requestRestoreSample();
       else if (action === 'import') this.el.importFile.click();
     });
@@ -3840,6 +3959,7 @@ class UIPanels {
     });
     on('room:changed', () => {
       this.syncToggles();
+      this.updateStageMenuSub();
     });
     on('ui:changed', ({ key }) => {
       this.syncToggles();
@@ -4591,7 +4711,7 @@ class UIPanels {
     if (this.store.hasUserContent()) {
       const confirmed = await this.confirmDialog({
         title: '新建空白场景',
-        message: '当前场景中的人物、机位、道具和镜头列表会被清空，只保留教室环境、门/黑板装饰和环形课桌椅。',
+        message: '当前场景中的人物、机位、道具和镜头列表会被清空，只保留教室环境、门/黑板装饰和环形课桌椅。当前设置好的表演区尺寸会保留。',
         okText: '新建空白场景',
         danger: true
       });
@@ -4605,13 +4725,13 @@ class UIPanels {
     if (this.store.hasUserContent()) {
       const confirmed = await this.confirmDialog({
         title: '恢复示例场景',
-        message: '当前场景内容会被示例场景替换，确定继续吗？',
+        message: '当前场景内容会被示例场景替换，确定继续吗？当前设置好的表演区尺寸会保留。',
         okText: '恢复示例',
         danger: true
       });
       if (!confirmed) return;
     }
-    this.app.loadSampleScene();
+    this.app.loadSampleScene({ preserveStage: true });
     this.toast('已恢复示例场景', 'good');
   }
 
@@ -4837,6 +4957,134 @@ class UIPanels {
     });
   }
 
+  /* ------------------------------------------------------------------------
+     表演区尺寸：入场欢迎设置 / 之后从场景菜单再次调整
+     ------------------------------------------------------------------------ */
+  openStageSetupDialog({ firstEntry = false } = {}) {
+    if (this.modalOpen) return;
+    const currentWidth = normalizeStageDimension(this.store.room.stageWidth, STAGE_DEFAULT_WIDTH);
+    const currentDepth = normalizeStageDimension(this.store.room.stageDepth, STAGE_DEFAULT_DEPTH);
+    if (this.app.playback && this.app.playback.active) this.app.playback.close();
+    if (this.app.possession && this.app.possession.active) this.app.possession.exit();
+    this.store.setPlacement(null);
+
+    const presetsHtml = STAGE_PRESETS.map((preset) => `<button type="button" class="stage-preset" data-stage-preset-width="${preset.width}" data-stage-preset-depth="${preset.depth}">${preset.label}m</button>`).join('');
+    const eyebrow = firstEntry ? '入场设置 · 开拍前' : '场景设置';
+    const title = firstEntry ? '先定表演区大小' : '表演区尺寸';
+    const message = firstEntry
+      ? '先确定元旦联欢会的表演区范围，再进入 3D 教室摆放机位。之后可以随时在「场景 → 表演区尺寸」里修改；调整不会移动人物和机位。'
+      : '宽度沿左右方向，进深沿前后方向。修改只调整表演区高亮地面与金色边框，不会移动已有的人物、机位或镜头。';
+    const confirmText = firstEntry ? '按这个尺寸进入' : '应用尺寸';
+    const cancelText = firstEntry ? `保持 ${formatStageSize(currentWidth, currentDepth)}` : '取消';
+    const html = `
+      <div class="modal-card stage-setup-card" role="dialog" aria-modal="true" aria-labelledby="stageSetupTitle">
+        <div class="stage-setup-eyebrow">${eyebrow}</div>
+        <h3 class="modal-title" id="stageSetupTitle">${title}</h3>
+        <p class="modal-message">${message}</p>
+        <form id="stageSetupForm" novalidate>
+          <div class="stage-setup-layout">
+            <div class="stage-setup-room" aria-hidden="true">
+              <div class="stage-setup-shape" id="stageSetupShape"></div>
+              <div class="stage-setup-room-label">教室 10×10m</div>
+            </div>
+            <div class="stage-setup-controls">
+              <div class="stage-setup-inputs">
+                <div class="modal-field">
+                  <label for="stageWidthInput">宽度 · 左右</label>
+                  <div class="stage-input-wrap"><input class="input" id="stageWidthInput" type="number" min="${STAGE_MIN}" max="${STAGE_MAX}" step="0.1" value="${formatStageDimension(currentWidth)}" aria-label="表演区宽度（米）"><span>m</span></div>
+                </div>
+                <div class="modal-field">
+                  <label for="stageDepthInput">进深 · 前后</label>
+                  <div class="stage-input-wrap"><input class="input" id="stageDepthInput" type="number" min="${STAGE_MIN}" max="${STAGE_MAX}" step="0.1" value="${formatStageDimension(currentDepth)}" aria-label="表演区进深（米）"><span>m</span></div>
+                </div>
+              </div>
+              <div class="stage-area-row"><span>表演区面积</span><strong id="stageSetupArea">${formatStageArea(currentWidth, currentDepth)}</strong></div>
+              <div class="stage-preset-label">常用尺寸</div>
+              <div class="stage-setup-presets">${presetsHtml}</div>
+              <div class="field-hint">可调范围 ${STAGE_MIN}–${STAGE_MAX}m，精确到 0.1m。</div>
+            </div>
+          </div>
+          <div class="modal-form-error" id="stageSetupError"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn" id="stageSetupCancel">${escapeHtml(cancelText)}</button>
+            <button type="submit" class="btn btn-primary" id="stageSetupConfirm">${confirmText}</button>
+          </div>
+        </form>
+      </div>`;
+
+    this.openModalHtml(html, {
+      onOpen: (root) => {
+        const form = root.querySelector('#stageSetupForm');
+        const widthInput = root.querySelector('#stageWidthInput');
+        const depthInput = root.querySelector('#stageDepthInput');
+        const shape = root.querySelector('#stageSetupShape');
+        const area = root.querySelector('#stageSetupArea');
+        const error = root.querySelector('#stageSetupError');
+        const presets = Array.from(root.querySelectorAll('.stage-preset'));
+        const refresh = () => {
+          const width = Number(widthInput.value);
+          const depth = Number(depthInput.value);
+          const valid = Number.isFinite(width) && Number.isFinite(depth)
+            && width >= STAGE_MIN && width <= STAGE_MAX
+            && depth >= STAGE_MIN && depth <= STAGE_MAX;
+          if (valid) {
+            shape.style.width = `${(width / ROOM_SIZE) * 100}%`;
+            shape.style.height = `${(depth / ROOM_SIZE) * 100}%`;
+            area.textContent = formatStageArea(width, depth);
+            error.textContent = '';
+          } else {
+            shape.style.width = '0%';
+            shape.style.height = '0%';
+            area.textContent = '—';
+          }
+          for (const preset of presets) {
+            const match = valid
+              && Math.abs(Number(preset.dataset.stagePresetWidth) - width) < 0.05
+              && Math.abs(Number(preset.dataset.stagePresetDepth) - depth) < 0.05;
+            preset.classList.toggle('active', match);
+          }
+        };
+        widthInput.addEventListener('input', refresh);
+        depthInput.addEventListener('input', refresh);
+        for (const preset of presets) {
+          preset.addEventListener('click', () => {
+            widthInput.value = preset.dataset.stagePresetWidth;
+            depthInput.value = preset.dataset.stagePresetDepth;
+            refresh();
+          });
+        }
+        root.querySelector('#stageSetupCancel').addEventListener('click', () => this.closeModal(false));
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const rawWidth = Number(widthInput.value);
+          const rawDepth = Number(depthInput.value);
+          if (!Number.isFinite(rawWidth) || !Number.isFinite(rawDepth)
+            || rawWidth < STAGE_MIN || rawWidth > STAGE_MAX
+            || rawDepth < STAGE_MIN || rawDepth > STAGE_MAX) {
+            error.textContent = `请输入 ${STAGE_MIN}–${STAGE_MAX}m 之间的宽度和进深（例如 5 或 4.5）。`;
+            return;
+          }
+          const width = normalizeStageDimension(rawWidth, currentWidth);
+          const depth = normalizeStageDimension(rawDepth, currentDepth);
+          this.store.setStageSize(width, depth);
+          this.closeModal(true);
+          this.toast(`表演区已设为 ${formatStageSize(width, depth)} · ${formatStageArea(width, depth)}`, 'good', 2400);
+        });
+        requestAnimationFrame(() => {
+          widthInput.focus();
+          widthInput.select();
+        });
+        refresh();
+      }
+    });
+  }
+
+  updateStageMenuSub() {
+    if (!this.el.sceneStageMenuSub) return;
+    const room = this.store.room;
+    this.el.sceneStageMenuSub.textContent = `当前 ${formatStageSize(room.stageWidth, room.stageDepth)} · ${formatStageArea(room.stageWidth, room.stageDepth)}`;
+  }
+
   toast(message, tone = 'info', duration = 3200) {
     const node = document.createElement('div');
     node.className = `toast ${tone}`;
@@ -5013,7 +5261,8 @@ class ExportManager {
         scene: {
           room: {
             size: ROOM_SIZE,
-            stageSize: STAGE_SIZE,
+            stageWidth: this.store.room.stageWidth,
+            stageDepth: this.store.room.stageDepth,
             showRingFurniture: !!this.store.room.showRingFurniture
           },
           objects: this.store.objects.map((object) => this.serializeObject(object)),
@@ -5137,13 +5386,15 @@ class ExportManager {
     }
     const warnings = [];
     if (droppedShots > 0) warnings.push(`已跳过 ${droppedShots} 个无效或引用已删除机位的镜头。`);
+    const stage = normalizeStageSizeFromRoom(scene.room);
     return {
       objects,
       shots,
       warnings,
       room: {
         size: ROOM_SIZE,
-        stageSize: STAGE_SIZE,
+        stageWidth: stage.width,
+        stageDepth: stage.depth,
         showRingFurniture: !(scene.room && scene.room.showRingFurniture === false)
       }
     };
@@ -5795,7 +6046,8 @@ function createRingDeskObjects() {
   }));
 }
 
-function createSampleScene() {
+function createSampleScene(stageWidth = STAGE_DEFAULT_WIDTH, stageDepth = STAGE_DEFAULT_DEPTH) {
+  const stage = normalizeStageSizeFromRoom({ stageWidth, stageDepth });
   const objects = createRingDeskObjects();
   const add = (kind, name, x, z, yawDeg, props = {}, origin = 'user') => {
     const object = {
@@ -5853,7 +6105,7 @@ function createSampleScene() {
   return {
     objects,
     shots,
-    room: { size: ROOM_SIZE, stageSize: STAGE_SIZE, showRingFurniture: true },
+    room: { size: ROOM_SIZE, stageWidth: stage.width, stageDepth: stage.depth, showRingFurniture: true },
     selectCameraId: camera1.id
   };
 }
@@ -5889,6 +6141,7 @@ class App {
     this.installResizeHandling();
     this.loadSampleScene();
     this.rafId = requestAnimationFrame(this._tick);
+    this.ui.openStageSetupDialog({ firstEntry: true });
     window.__SHOT_PLANNER_READY__ = true;
     const bootError = document.getElementById('bootError');
     if (bootError) bootError.classList.add('hidden');
@@ -5948,15 +6201,21 @@ class App {
   }
 
   newBlankScene() {
+    /* 新建空白场景保留当前已经设置好的表演区尺寸。 */
+    const room = this.store.room;
     this.loadSceneData({
       objects: createRingDeskObjects(),
       shots: [],
-      room: { size: ROOM_SIZE, stageSize: STAGE_SIZE, showRingFurniture: true }
+      room: { size: ROOM_SIZE, stageWidth: room.stageWidth, stageDepth: room.stageDepth, showRingFurniture: true }
     });
   }
 
-  loadSampleScene() {
-    const sample = createSampleScene();
+  loadSampleScene(options = {}) {
+    /* 恢复示例场景时默认回到标准 5×5m；从菜单恢复可传入 preserveStage 保留当前尺寸。 */
+    const preserve = options.preserveStage === true;
+    const width = preserve ? this.store.room.stageWidth : STAGE_DEFAULT_WIDTH;
+    const depth = preserve ? this.store.room.stageDepth : STAGE_DEFAULT_DEPTH;
+    const sample = createSampleScene(width, depth);
     this.loadSceneData({
       objects: sample.objects,
       shots: sample.shots,
